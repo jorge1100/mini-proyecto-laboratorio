@@ -39,14 +39,13 @@ class OrderService
         string $tipoNotificacion,
         string $destino
     ): void {
-        // ---- 1. Validacion (deberia estar en su propio validador) ----
-        if (trim($paciente) === '') {
-            echo 'Falta el paciente<br>';   // ❌ la capa de servicio imprime HTML
-            return;
-        }
+        // ---- 1. Validacion: Chain of Responsibility ----
+        // El servicio solo conoce el primer eslabon; cada regla vive en su clase.
+        $order = new Order($id, $paciente, $monto, $tipoPaciente);
+        $error = OrderValidationChain::default()->handle($order);
 
-        if ($monto <= 0) {
-            echo 'Monto invalido<br>';
+        if ($error !== null) {
+            echo $error . '<br>';
             return;
         }
 
@@ -61,7 +60,7 @@ class OrderService
 
         // ---- 3. Persistencia (deberia ser un Repository) ----
         // ❌ new adentro del metodo: no se puede reemplazar por un doble en pruebas
-        $order = new Order($id, $paciente, $total, $tipoPaciente);
+        $order->amount = $total;
         $order->guardar();
 
         // ---- 4. Notificacion (deberia ser una Factory) ----
