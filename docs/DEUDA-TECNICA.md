@@ -22,12 +22,14 @@ Diagnóstico de la deuda encontrada en el proyecto, con evidencia concreta
 | 13 | Credenciales de base de datos escritas en el código y versionadas | `public/index.php:48-52` (`define('DB_*')`) | **Proceso** (secretos en repo) | Config externa (.gitignore) | Cada entorno necesita su archivo local; riesgo de olvidar crearlo |
 | 14 | Ruteo resuelto con cadena de `if` | `public/index.php:62-72` | **Proceso** (OCP en código) | Tabla de rutas | Un mapa crece; hay que mantenerlo actualizado |
 | 15 | Todos los commits del mismo autor / un solo commit inicial invalida la entrega | historial del repositorio (Unidad 1) | **Proceso** (colaboración) | Flujo de ramas + PR + revisión cruzada | Más ceremonia; requiere disciplina del equipo |
+| 16 | Validación con `if` sueltos dentro del servicio y repetida (o ausente) en otras capas | `src/Services/OrderService.php:42-51` (ex validación), `src/Controllers/OrderController.php:32-38` | Diseño (SRP/OCP) | Chain of Responsibility | Más clases y un orden de eslabones que importa: si un eslabón no llama al siguiente, las reglas posteriores se saltean en silencio |
 
 ## Consecuencia asumida de cada patrón aplicado
 
 | Patrón | Consecuencia asumida |
 |---|---|
 | Strategy | Se agregan 5 clases (interfaz + 4 estrategias) por un `switch` de 10 líneas. No se justifica cuando el algoritmo no cambia. |
+| Chain of Responsibility | Más clases y un orden de eslabones que importa: si un eslabón no delega en el siguiente, las reglas posteriores se saltean en silencio. Se compensa con nombres explícitos y pruebas sobre la cadena completa. |
 | Factory Method | La fábrica sigue siendo el único lugar que conoce las clases concretas: agregar un canal exige tocarla. |
 | Decorator | Más archivos (N decoradores) y **el orden de encadenado importa**: el mismo conjunto en otro orden da otro resultado. |
 | Adapter | Una capa extra de indirección; si el proveedor cambia `sendMessage()` por `dispatch()`, se toca solo el adapter. |
@@ -57,6 +59,7 @@ Cambiarlo al 25% requiere tocar **1 archivo**.
 | Repository | `feat/patron-facade` | Integrado en `main` |
 | MVC + SRP | `feat/patron-mvc` | Integrado en `main` |
 | Singleton | `feat/patron-singleton` | Integrado en `main` |
+| Chain of Responsibility | `feat/patron-chain-of-responsibility` | Rama lista para PR (no mergeada en `main`) |
 
 ## Evidencia de la deudaObserver pagada
 
@@ -75,3 +78,22 @@ Solución aplicada:
 
 Agregar un aviso nuevo es agregar una clase y suscribirla. `OrderSubject` no
 se tocó (ejercicio 5 del TP).
+
+## Evidencia de la deuda Chain of Responsibility pagada
+
+Síntoma original: `OrderService::procesarPedidoCompleto()` validaba con `if`
+sueltos (`Falta el paciente`, `Monto invalido`) y el controlador no validaba
+nada. Agregar una regla obligaba a modificar el servicio y a repetirla en cada
+capa.
+
+Solución aplicada:
+
+- `src/Validation/OrderValidationHandler.php` — eslabón abstracto con
+  `setNext()` y `handle()`.
+- `src/Validation/PatientRequiredHandler.php` — paciente obligatorio.
+- `src/Validation/PositiveAmountHandler.php` — importe mayor que cero.
+- `src/Validation/OrderValidationChain.php` — único lugar que arma el orden.
+
+Consecuencia asumida: más clases y un orden que importa; si un eslabón no llama
+al siguiente, las reglas posteriores se saltean en silencio. Se compensa con
+nombres explícitos y pruebas de la cadena completa.

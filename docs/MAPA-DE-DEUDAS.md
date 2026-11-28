@@ -16,6 +16,7 @@ durante la ronda de refactor y la usa como descripción de su Pull Request.
 | `src/Services/OrderService.php` | Método que hace de todo | SRP | Facade | Grupo 1 | `feat/patron-facade` | #6 |
 | `src/Controllers/OrderController.php` | SQL + negocio + HTML juntos | SRP + MVC | MVC | Grupo 1 | `feat/patron-mvc` | #7 |
 | `views/orders.php` | Consulta, calcula y no escapa | MVC + seguridad | MVC | Grupo 1 | `feat/patron-mvc` | #7 |
+| `src/Services/OrderService.php` | Validación con `if` sueltos y repetida entre capas | SRP + OCP | Chain of Responsibility | Grupo 1 | `feat/patron-chain-of-responsibility` | — |
 
 ## Referencias
 

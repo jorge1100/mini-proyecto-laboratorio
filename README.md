@@ -112,6 +112,7 @@ mini-proyecto-laboratorio/
 │   ├── Notifications/         Notification + factory (Factory aplicado)
 │   ├── Legacy/                LegacyNotifier + Adapter (Adapter aplicado)
 │   ├── Reports/               Report + decoradores (Decorator aplicado)
+│   ├── Validation/            OrderValidationHandler + eslabones (Chain of Responsibility)
 │   ├── Events/                OrderEvents (Observer pendiente)
 │   ├── Services/              OrderService (Facade pendiente)
 │   └── Controllers/           OrderController (MVC pendiente)
@@ -134,6 +135,7 @@ mini-proyecto-laboratorio/
 | Factory Method | Creacional | `src/Notifications/NotificationFactory.php` | `feat/patron-factory` |
 | Decorator | Estructural | `src/Reports/*Decorator.php` | `feat/patron-decorator` |
 | Adapter | Estructural | `src/Legacy/LegacyNotifierAdapter.php` | `feat/patron-adapter` |
+| Chain of Responsibility | Comportamiento | `src/Validation/*` | `feat/patron-chain-of-responsibility` |
 
 Cada patrón tiene su rama y su commit con la convención
 `feat:` / `refactor:`. Ver `docs/DEUDA-TECNICA.md` para la justificación y
