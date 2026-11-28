@@ -56,7 +56,7 @@ Cambiarlo al 25% requiere tocar **1 archivo**.
 | Facade | `feat/patron-facade` | Integrado en `main` |
 | Repository | `feat/patron-facade` | Integrado en `main` |
 | MVC + SRP | `feat/patron-mvc` | Integrado en `main` |
-| Singleton | `feat/patron-singleton` | Integrado en `main` |
+| Singleton | `feat/patron-singleton-cristian` | Pendiente de PR (hay otra rama con el mismo patrón: `feat/patron-singleton`) |
 
 ## Evidencia de la deudaObserver pagada
 
@@ -75,3 +75,33 @@ Solución aplicada:
 
 Agregar un aviso nuevo es agregar una clase y suscribirla. `OrderSubject` no
 se tocó (ejercicio 5 del TP).
+
+## Evidencia de la deuda Singleton pagada
+
+Síntoma original: `src/Database/Connection.php` — `obtener()` devolvía una
+conexión **nueva** en cada llamada (`Connection.php:34-37`) y `ejecutar()`
+tragaba la excepción dentro de un `catch` vacío (`Connection.php:64-72`): con
+40 consultas por request el sistema abría 40 conexiones, y si algo fallaba el
+pedido "se guardó" aunque no se guardó nada.
+
+Solución aplicada en `feat/patron-singleton-cristian`:
+
+- Constructor **privado** y `__clone()` privado: nadie puede hacer
+  `new Connection()` desde afuera y romper la garantía de instancia única.
+- `Connection::getInstance()` devuelve siempre la misma instancia.
+- `ejecutar()` valida la consulta y **propaga** la excepción: ya no hay
+  `catch` vacío que la trague.
+- `Connection::reset()` descarta la instancia para que cada test arranque
+  limpio (la consecuencia de abajo, resuelta en el código).
+- `obtener()` — **eliminado**: no queda código viejo. Los dos únicos llamados
+  pasaron a `Connection::getInstance()`: `src/Models/Order.php:64` y
+  `src/Controllers/OrderController.php:43`.
+
+Verificación antes y después: `?accion=crear`, `?accion=listar` y
+`?accion=reporte` imprimen **exactamente lo mismo** que antes del refactor, y
+todos los archivos PHP pasan `php -l`.
+
+Consecuencia asumida: estado global compartido. La instancia vive durante
+todo el proceso, así que su estado persiste entre pruebas (hay que llamar a
+`Connection::reset()`) y hay que cuidar la concurrencia si el sistema llega a
+atender requests simultáneos.
