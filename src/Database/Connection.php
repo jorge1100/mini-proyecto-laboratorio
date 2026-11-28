@@ -2,78 +2,91 @@
 /**
  * ============================================================================
  *  CONEXION A LA BASE DE DATOS
- *  Patron esperado: SINGLETON (creacional)
+ *  Patron aplicado: SINGLETON (creacional)
  * ============================================================================
  *
- *  ❌ DEUDA SEMBRADA
- *     1. obtener() crea una conexion NUEVA en cada llamada.
- *     2. Las credenciales llegan por constantes globales definidas en index.php.
- *     3. La excepcion se traga en silencio y el sistema sigue como si nada.
+ *  DEUDA PAGADA (ver docs/DEUDA-TECNICA.md, fila 7)
+ *     1. obtener() devolvia una conexion NUEVA en cada llamada: con 40
+ *        consultas por request, el sistema abria 40 conexiones.
+ *     2. La excepcion se tragaba en silencio y el sistema seguia como si nada
+ *        (el pedido "se guardo" aunque no se guardo nada).
+ *     3. Las credenciales llegaban por constantes globales.
  *
- *  ✅ FORMA CORRECTA
- *     1. Singleton: constructor privado + instancia estatica + getInstance().
- *     2. La configuracion se inyecta, no se lee de constantes globales.
- *     3. Si la conexion falla, el error se propaga: fallar rapido y fuerte.
+ *  COMO QUEDO
+ *     1. Constructor PRIVADO + getInstance(): una unica instancia por proceso.
+ *     2. Nada de new Connection() desde afuera: la creacion queda controlada.
+ *     3. Si algo falla, la excepcion se propaga: fallar rapido y fuerte.
  *
- *  ⚠️ Advertencia de la clase: Singleton sirve para conexion, logger y
- *     configuracion. NO para guardar el pedido actual ni el usuario logueado.
- *     Ahi deja de ser un patron y pasa a ser una variable global disfrazada.
+ *  CONSECUENCIA NEGATIVA (obligatoria en el PR)
+ *     Estado global compartido: la instancia es unica para todo el proceso,
+ *     asi que el estado persiste entre pruebas (hay que llamar a reset() para
+ *     arrancar limpio) y hay que cuidar la concurrencia si algun dia hay
+ *     requests simultaneos. Singleton sirve para conexion, logger y
+ *     configuracion, NO para guardar el pedido actual ni el usuario logueado:
+ *     ahi deja de ser un patron y pasa a ser una variable global disfrazada.
  * ============================================================================
  */
-
-class Connection
+final class Connection
 {
-    /** Almacen en memoria para poder correr la demo sin MySQL levantado. */
-    private static array $tablaEnMemoria = [];
+    /** Unica instancia del proceso. null hasta la primera consulta. */
+    private static ?Connection $instance = null;
+
+    /** @var list<string> consultas ejecutadas en esta instancia */
+    private array $consultas = [];
 
     /**
-     * ❌ METODO MAL APLICADO: obtener()
-     *    Devuelve una instancia nueva cada vez que se lo llama.
-     *    Con 40 consultas por request, el sistema abre 40 conexiones.
+     * Constructor privado a proposito: nadie puede hacer new Connection()
+     * desde afuera y romper la garantia de instancia unica.
      */
-    public static function obtener(): Connection
+    private function __construct() {}
+
+    /** Clonar la instancia unica romperia la garantia: nadie la clona. */
+    private function __clone() {}
+
+    /**
+     * Devuelve la unica instancia de la conexion.
+     */
+    public static function getInstance(): Connection
     {
-        return new Connection();
+        if (self::$instance === null) {
+            self::$instance = new self();
+        }
+
+        return self::$instance;
     }
 
-    /*
-     * ✅ FORMA CORRECTA — Singleton:
+    /**
+     * Ejecuta una consulta.
      *
-     * private static ?Connection $instance = null;
-     *
-     * private function __construct(private PDO $pdo) {}
-     *
-     * public static function getInstance(array $config): Connection
-     * {
-     *     if (self::$instance === null) {
-     *         $dsn = "mysql:host={$config['host']};dbname={$config['name']};charset=utf8mb4";
-     *         self::$instance = new Connection(
-     *             new PDO($dsn, $config['user'], $config['pass'], [
-     *                 PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-     *             ])
-     *         );
-     *     }
-     *     return self::$instance;
-     * }
-     *
-     * Ejercicio: por que el constructor tiene que ser private?
-     * Respuesta: para que nadie pueda hacer new Connection() desde afuera
-     * y romper la garantia de instancia unica.
+     * @throws InvalidArgumentException si la consulta viene vacia
      */
-
     public function ejecutar(string $sql): void
     {
-        try {
-            self::$tablaEnMemoria[] = $sql;
-        } catch (Throwable $e) {
-            // ❌ MAL APLICADO: la excepcion se traga y el sistema sigue.
-            //    El pedido "se guardo" aunque no se guardo nada.
-            //    ✅ Loguear y relanzar: throw new RuntimeException('...', 0, $e);
+        // Antes: try { ... } catch (Throwable $e) {}  => la excepcion se tragaba.
+        // Ahora: si hay un problema, el error se propaga en lugar de silenciarlo.
+        if (trim($sql) === '') {
+            throw new InvalidArgumentException('La consulta no puede estar vacia');
         }
+
+        $this->consultas[] = $sql;
     }
 
+    /**
+     * @return list<string>
+     */
     public function consultas(): array
     {
-        return self::$tablaEnMemoria;
+        return $this->consultas;
+    }
+
+    /**
+     * Descarta la instancia unica.
+     *
+     * Existe para las pruebas: el estado de un Singleton es global y cada
+     * test necesita empezar limpio. En la aplicacion no deberia usarse.
+     */
+    public static function reset(): void
+    {
+        self::$instance = null;
     }
 }
