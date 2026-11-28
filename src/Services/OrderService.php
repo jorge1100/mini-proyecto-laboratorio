@@ -80,11 +80,12 @@ class OrderService
         $eventos = new OrderEvents();
         $eventos->pedidoCreado($order);
 
-        // ---- 6. Reporte (Decorator) ----
-        $reporte = new BasicReport("Pedido {$id}");
-        $reporte = new DigitalSignatureDecorator($reporte);
-        $reporte = new PdfReportDecorator($reporte);
-        $reporte = new WatermarkDecorator($reporte);
+        // ---- 6. Reporte (Decorator armado con Builder) ----
+        $reporte = (new ReportBuilder("Pedido {$id}"))
+            ->withDigitalSignature()
+            ->withPdf()
+            ->withWatermark()
+            ->build();
         echo $reporte->generate() . '<br>';
 
         // ---- 7. Presentacion (deberia ser una View) ----
