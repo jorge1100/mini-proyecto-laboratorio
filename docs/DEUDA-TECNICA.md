@@ -22,6 +22,7 @@ Diagnóstico de la deuda encontrada en el proyecto, con evidencia concreta
 | 13 | Credenciales de base de datos escritas en el código y versionadas | `public/index.php:48-52` (`define('DB_*')`) | **Proceso** (secretos en repo) | Config externa (.gitignore) | Cada entorno necesita su archivo local; riesgo de olvidar crearlo |
 | 14 | Ruteo resuelto con cadena de `if` | `public/index.php:62-72` | **Proceso** (OCP en código) | Tabla de rutas | Un mapa crece; hay que mantenerlo actualizado |
 | 15 | Todos los commits del mismo autor / un solo commit inicial invalida la entrega | historial del repositorio (Unidad 1) | **Proceso** (colaboración) | Flujo de ramas + PR + revisión cruzada | Más ceremonia; requiere disciplina del equipo |
+| 16 | El mismo encadenado de decoradores del reporte está escrito en dos archivos | `src/Services/OrderService.php:84-89`, `src/Controllers/OrderController.php:86-94` | Diseño (DRY) | Builder | Una clase más y un API fluida que oculta la cadena: el orden real de los decoradores ya no se ve en el punto de uso |
 
 ## Consecuencia asumida de cada patrón aplicado
 
@@ -30,6 +31,7 @@ Diagnóstico de la deuda encontrada en el proyecto, con evidencia concreta
 | Strategy | Se agregan 5 clases (interfaz + 4 estrategias) por un `switch` de 10 líneas. No se justifica cuando el algoritmo no cambia. |
 | Factory Method | La fábrica sigue siendo el único lugar que conoce las clases concretas: agregar un canal exige tocarla. |
 | Decorator | Más archivos (N decoradores) y **el orden de encadenado importa**: el mismo conjunto en otro orden da otro resultado. |
+| Builder | Una clase más y un API fluida que oculta la cadena de decoradores: el orden real deja de verse en el punto de uso. Se compensa con nombres explícitos y porque el orden vive en un solo lugar. |
 | Adapter | Una capa extra de indirección; si el proveedor cambia `sendMessage()` por `dispatch()`, se toca solo el adapter. |
 | Observer | Se pierde trazabilidad: leyendo el pedido ya no se ve quién se enteró del evento. Además el sujeto no deduplica observadores. |
 | Facade | La fachada puede convertirse en la nueva "clase que hace de todo" si no se cuida. Por eso no tiene `new` adentro y delega en servicios cohesivos. |
@@ -57,6 +59,7 @@ Cambiarlo al 25% requiere tocar **1 archivo**.
 | Repository | `feat/patron-facade` | Integrado en `main` |
 | MVC + SRP | `feat/patron-mvc` | Integrado en `main` |
 | Singleton | `feat/patron-singleton` | Integrado en `main` |
+| Builder | `feat/patron-builder` | Rama lista para PR (no mergeada en `main`) |
 
 ## Evidencia de la deudaObserver pagada
 
@@ -75,3 +78,21 @@ Solución aplicada:
 
 Agregar un aviso nuevo es agregar una clase y suscribirla. `OrderSubject` no
 se tocó (ejercicio 5 del TP).
+
+## Evidencia de la deuda Builder pagada
+
+Síntoma original: el encadenado `BasicReport → DigitalSignatureDecorator →
+PdfReportDecorator → WatermarkDecorator` estaba repetido en
+`OrderService::procesarPedidoCompleto()` y en `OrderController::report()`.
+Cada lugar repetía el orden y agregar un decorador obligaba a tocar ambos.
+
+Solución aplicada:
+
+- `src/Reports/ReportBuilder.php` — API fluida con `withDigitalSignature()`,
+  `withPdf()` y `withWatermark()`; `build()` devuelve un `Report`.
+- `OrderService` y `OrderController` piden los agregados por nombre; el orden
+  de los decoradores queda en un único lugar.
+
+Consecuencia asumida: una clase más y la cadena deja de verse en el punto de
+uso. Se compensa con nombres explícitos y porque cambiar el orden es tocar un
+solo archivo.

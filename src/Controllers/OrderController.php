@@ -85,10 +85,11 @@ class OrderController
      */
     public function report(): void
     {
-        $reporte = new BasicReport('Pedidos del dia');
-        $reporte = new DigitalSignatureDecorator($reporte);
-        $reporte = new PdfReportDecorator($reporte);
-        $reporte = new WatermarkDecorator($reporte);
+        $reporte = (new ReportBuilder('Pedidos del dia'))
+            ->withDigitalSignature()
+            ->withPdf()
+            ->withWatermark()
+            ->build();
 
         echo $reporte->generate();
     }
